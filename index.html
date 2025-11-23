@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Welder Pac: Final Fixed</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@400;700;900&family=Black+Ops+One&display=swap');
+
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #263238; 
+            font-family: 'Roboto', sans-serif;
+            touch-action: none; 
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100vh;
+            outline: none; 
+        }
+
+        #ui-layer {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 20;
+        }
+
+        #rotate-message {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: #263238;
+            color: #f1c40f;
+            display: none; 
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .screen {
+            pointer-events: auto;
+            background: linear-gradient(135deg, #eceff1 0%, #cfd8dc 100%);
+            padding: 25px; 
+            border-radius: 12px;
+            border: 4px solid #455a64;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+            text-align: center;
+            max-width: 90%;
+            width: 450px;
+            max-height: 90vh; 
+            overflow-y: auto; 
+            position: relative;
+            transition: opacity 0.3s;
+        }
+        .screen::-webkit-scrollbar { width: 0; }
+
+        .screen::after, .screen::before {
+            content: ''; position: absolute; width: 12px; height: 12px;
+            background: #90a4ae; border-radius: 50%;
+            box-shadow: inset 1px 1px 2px rgba(0,0,0,0.3), 1px 1px 0 rgba(255,255,255,0.5);
+            top: 15px;
+        }
+        .screen::after { right: 15px; }
+        .screen::before { left: 15px; }
+
+        h1 {
+            font-family: 'Black Ops One', cursive;
+            font-size: 1.8rem; margin: 5px 0 15px 0;
+            color: #d84315; text-transform: uppercase;
+            letter-spacing: 2px; text-shadow: 2px 2px 0px rgba(0,0,0,0.1);
+            border-bottom: 3px solid #d84315; display: inline-block; padding-bottom: 5px;
+        }
+        
+        p {
+            font-size: 1rem; color: #455a64; margin-bottom: 15px;
+            line-height: 1.3; font-weight: 500;
+        }
+
+        .learning-tip {
+            background-color: #fff3e0;
+            border-left: 5px solid #ff9800;
+            padding: 10px;
+            margin: 15px 0;
+            text-align: left;
+            font-size: 0.95rem;
+            color: #bf360c;
+        }
+
+        .high-score-label {
+            font-size: 0.8rem; color: #546e7a; margin-bottom: 15px;
+            font-weight: bold; text-transform: uppercase; letter-spacing: 1px;
+            background: rgba(0,0,0,0.05); padding: 5px 10px;
+            border-radius: 4px; display: inline-block;
+        }
+
+        button {
+            background: linear-gradient(to bottom, #2980b9, #2c3e50);
+            border: none; padding: 15px 20px;
+            font-size: 1.1rem; color: white; font-weight: 900;
+            border-radius: 4px; cursor: pointer;
+            transition: transform 0.1s, filter 0.2s; width: 100%;
+            text-transform: uppercase; letter-spacing: 1px;
+            box-shadow: 0 6px 0 #1a252f, 0 10px 10px rgba(0,0,0,0.3);
+            border: 2px solid #34495e; position: relative; overflow: hidden;
+            margin-bottom: 10px; 
+        }
+        button::after {
+            content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 6px;
+            background: repeating-linear-gradient(45deg, #f1c40f, #f1c40f 10px, #2c3e50 10px, #2c3e50 20px);
+        }
+        button:active { transform: translateY(4px); box-shadow: 0 2px 0 #1a252f; }
+        button:hover { filter: brightness(1.1); }
+
+        #start-screen { display: block; }
+        
+        /* HUD */
+        #hud-question {
+            position: absolute; top: 15%; left: 50%; transform: translateX(-50%);
+            background: #37474f; color: #eceff1; padding: 10px 20px;
+            border-radius: 4px; font-size: 1.2rem; font-weight: 700;
+            white-space: nowrap; z-index: 10; display: none;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.5);
+            border: 2px solid #546e7a; border-bottom: 5px solid #f39c12; 
+            max-width: 95%; overflow: hidden; text-overflow: ellipsis;
+        }
+
+        #hud-lives {
+            position: absolute; top: 10px; left: 10px;
+            font-size: 1.5rem; letter-spacing: 4px;
+            filter: drop-shadow(2px 2px 0 rgba(0,0,0,0.3));
+        }
+        
+        #hud-score {
+            position: absolute; top: 10px; right: 10px;
+            font-family: 'Black Ops One', cursive; font-size: 1.2rem;
+            color: #eceff1; text-shadow: 2px 2px 0 #000;
+        }
+
+        #hud-combo {
+            position: absolute; top: 50px; right: 10px;
+            font-weight: 900; font-size: 1rem; color: #ff5722;
+            display: none; text-shadow: 0 0 10px rgba(255, 87, 34, 0.6);
+            font-style: italic;
+        }
+        
+        /* Indicador de Escudo */
+        #hud-shield {
+            position: absolute; top: 50px; left: 10px;
+            font-weight: 900; font-size: 1rem; color: #29b6f6;
+            display: none; text-shadow: 0 0 10px #039be5;
+            font-style: italic;
+        }
+
+        #btn-pause {
+            position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+            width: 40px; height: 40px;
+            background: rgba(255,255,255,0.2);
+            border: 2px solid rgba(255,255,255,0.5);
+            border-radius: 50%;
+            color: white; font-weight: bold; font-size: 1.2rem;
+            display: none; align-items: center; justify-content: center;
+            cursor: pointer; z-index: 50; pointer-events: auto;
+        }
+
+        .controls-hint {
+            font-size: 0.8rem; color: #546e7a;
+            background: rgba(0,0,0,0.05); padding: 8px;
+            border-radius: 4px; border: 1px dashed #b0bec5;
+            display: block; line-height: 1.4; 
+        }
+
+        .pop-anim { animation: slideDown 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        @keyframes slideDown {
+            from { transform: translate(-50%, -30px); opacity: 0; }
+            to { transform: translate(-50%, 0); opacity: 1; }
+        }
+
+        #joystick-zone {
+            position: absolute; bottom: 30px; right: 30px; width: 120px; height: 120px;
+            background: rgba(255, 255, 255, 0.1); border-radius: 50%;
+            border: 2px dashed rgba(255, 255, 255, 0.3);
+            pointer-events: auto; display: none; touch-action: none; z-index: 50;
+        }
+        #joystick-knob {
+            width: 50px; height: 50px; background: rgba(255, 202, 40, 0.8);
+            border-radius: 50%; position: absolute; top: 50%; left: 50%;
+            transform: translate(-50%, -50%); box-shadow: 0 0 15px rgba(0,0,0,0.5);
+            pointer-events: none;
+        }
+
+    </style>
+</head>
+<body>
+
+    <div id="rotate-message">
+        <h1>⚠ ATENCIÓN ⚠</h1>
+        <p>Gira tu móvil para jugar.</p>
+        <div style="font-size: 3rem;">⟳</div>
+    </div>
+
+    <div id="hud-question">PREGUNTA</div>
+    <div id="hud-lives">❤️❤️❤️</div>
+    <div id="hud-score">PTS: 0</div>
+    <div id="hud-combo">🔥 RACHA 🔥</div>
+    <div id="hud-shield">🛡️ PROTEGIDO</div>
+    <div id="btn-pause" onclick="togglePause()">||</div>
+
+    <div id="joystick-zone"><div id="joystick-knob"></div></div>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <div id="ui-layer">
+        <div id="start-screen" class="screen" style="display:block;">
+            <h1>WELDER PAC</h1>
+            <div class="high-score-label">MEJOR MARCA: <span id="best-score-display">0</span></div>
+            <p>Persigue la respuesta correcta.<br>Evita los defectos.</p>
+            <button onclick="initGameSequence()">ENTRAR AL TALLER</button>
+            <div class="controls-hint" id="dynamic-controls">
+                PC: Espacio o Flecha ↑<br>
+                MÓVIL: Toca la pantalla
+            </div>
+        </div>
+
+        <div id="game-over-screen" class="screen">
+            <h1 style="color: #c62828; border-color: #c62828;">TURNO FALLIDO</h1>
+            <div id="learning-feedback" class="learning-tip"></div>
+            <p>Puntuación Final: <span id="final-score" style="font-weight:900; color:#263238; font-size: 1.4em;">0</span></p>
+            <button onclick="initGameSequence()">REPETIR TURNO</button>
+        </div>
+        
+        <div id="win-screen" class="screen">
+            <h1 style="color: #f39c12; border-color: #f39c12;">¡CERTIFICADO!</h1>
+            <p>Has demostrado dominio de estos conceptos.</p>
+            <button onclick="initGameSequence()">NUEVO TURNO</button>
+        </div>
+
+        <div id="pause-screen" class="screen">
+            <h1>PAUSA</h1>
+            <p>Taller detenido.</p>
+            <button onclick="togglePause()">CONTINUAR</button>
+        </div>
+    </div>
+
+<script>
+    // --- 0. SISTEMA DE AUDIO ---
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    let audioCtx;
+
+    function initAudio() {
+        if (!audioCtx) audioCtx = new AudioContext();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function playTone(type) {
+        if (!audioCtx) return;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        const now = audioCtx.currentTime;
+
+        if (type === 'eat') {
+            osc.type = 'triangle'; osc.frequency.setValueAtTime(300, now);
+            osc.frequency.linearRampToValueAtTime(600, now + 0.1);
+            gain.gain.setValueAtTime(0.1, now); gain.gain.linearRampToValueAtTime(0, now + 0.1);
+            osc.start(now); osc.stop(now + 0.1);
+        } else if (type === 'hit') {
+            osc.type = 'sawtooth'; osc.frequency.setValueAtTime(100, now);
+            osc.frequency.exponentialRampToValueAtTime(30, now + 0.2);
+            gain.gain.setValueAtTime(0.2, now); gain.gain.linearRampToValueAtTime(0, now + 0.2);
+            osc.start(now); osc.stop(now + 0.2);
+        } else if (type === 'powerup') {
+            osc.type = 'sine'; osc.frequency.setValueAtTime(400, now);
+            osc.frequency.exponentialRampToValueAtTime(800, now + 0.3);
+            gain.gain.setValueAtTime(0.1, now); gain.gain.linearRampToValueAtTime(0, now + 0.3);
+            osc.start(now); osc.stop(now + 0.3);
+        }
+    }
+
+    // --- 1. DATOS ---
+    const questionsDB = [
+        { q: "SMAW", a: "111", bad: ["141", "135", "121"] }, 
+        { q: "E6013", a: "Rutilo", bad: ["Básico", "Celulósico", "Ácido"] }, 
+        { q: "Junta a tope", a: "G (Groove)", bad: ["F (Fillet)", "H (Horizontal)", "Z (Zona)"] }, 
+        { q: " Soldeo Heterogéneo", a: "No funde piezas", bad: ["Funde base", "Autógena", "Homogénea"] }, 
+        { q: "Junta en ángulo", a: "F (Fillet)", bad: ["G (Groove)", "P (Plana)", "T (Tubular)"] },
+        { q: "E7016", a: "Básico", bad: ["Rutilo", "Orgánico", "Rutilo-Ácido"] },
+        { q: "Hidrógeno", a: "Grietas", bad: ["Poros", "Mordeduras", "Salpicaduras"] },
+        { q: "Acero", a: "< 1,7% C", bad: ["> 2% C", "> 4% C", "Sin Carbono"] },
+        { q: "Fundición", a: "1,7% - 6,67% C", bad: ["< 1% C", "Puro Hierro", "Aluminio"] },
+        { q: "Acero", a: "Fe + C", bad: ["Al + Mg", "Cu + Zn", "Pb + Sn"] }, 
+        { q: "Estanqueidad", a: "Ventaja", bad: ["Inconveniente", "Defecto", "Causa"] },
+        { q: "SMAW", a: "Manual", bad: ["Automático", "Robotizado", "Semiautomático"] },
+        { q: "Articulada", a: "Bisagra", bad: ["Rígida", "Soldada", "Empotrada"] }, 
+        { q: "SAN", a: "Atmósfera Natural", bad: ["Gas Inerte", "Gas Activo", "Vacío"] }
+    ];
+
+    let gameQuestions = []; 
+
+    // --- 2. MOTOR ---
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    let width, height;
+
+    let gameState = 'MENU'; 
+    let score = 0;
+    let lives = 3;
+    let level = 0;
+    let combo = 0;
+    let gameSpeed = 3.5; 
+    let spawnTimer = 0;
+    let shakeDuration = 0;
+    let countdownVal = 3;
+    let totalQuestions = questionsDB.length;
+    let questionsSolved = 0;
+    let currentQ = null;
+    let lastFailedQuestion = null;
+
+    let highScore = localStorage.getItem('welderPacHighScore') || 0;
+    document.getElementById('best-score-display').innerText = highScore;
+
+    const player = { x: 0, y: 0, radius: 20, speed: 5, vx: 0, vy: 0, angle: 0 };
+    let walls = [];
+    let currentLayout = 0;
+    let enemies = [];
+    let particles = [];
+    let floatingTexts = [];
+
+    // COMODÍN (POWER UP)
+    let powerUp = {
+        active: false,
+        present: false,
+        x: 0, y: 0, radius: 15,
+        timer: 0,
+        maxTime: 300 
+    };
+
+    const keys = { ArrowUp: false, ArrowDown: false, ArrowLeft: false, ArrowRight: false, w:false, a:false, s:false, d:false };
+    const joystick = { active: false, dx: 0, dy: 0 }; 
+
+    const COLORS = {
+        bg: '#37474f',
+        wall: '#263238',
+        wallBorder: '#546e7a',
+        player: '#ffca28', 
+        enemyCorrect: '#66bb6a', 
+        enemyWrong: '#ef5350'
+    };
+
+    // --- 3. FUNCIONES ---
+
+    function resize() {
+        width = canvas.width = window.innerWidth;
+        height = canvas.height = window.innerHeight;
+        if(gameState === 'MENU') {
+            player.x = width / 2;
+            player.y = height / 2 + 100;
+        }
+        generateWalls(); 
+    }
+    window.addEventListener('resize', resize);
+
+    function generateWalls() {
+        walls = [];
+        const cx = width / 2;
+        const cy = height / 2;
+        const wallThick = 30;
+        
+        if (currentLayout === 0) {
+            const boxSize = Math.min(width, height) * 0.15;
+            walls.push({ x: cx - boxSize*1.5, y: cy - boxSize*1.5, w: boxSize, h: boxSize });
+            walls.push({ x: cx + boxSize*0.5, y: cy - boxSize*1.5, w: boxSize, h: boxSize });
+            walls.push({ x: cx - boxSize*1.5, y: cy + boxSize*0.5, w: boxSize, h: boxSize });
+            walls.push({ x: cx + boxSize*0.5, y: cy + boxSize*0.5, w: boxSize, h: boxSize });
+        } 
+        else if (currentLayout === 1) {
+            const barW = width * 0.6;
+            walls.push({ x: (width - barW)/2, y: cy - 100, w: barW, h: wallThick });
+            walls.push({ x: (width - barW)/2, y: cy + 100, w: barW, h: wallThick });
+        }
+        else {
+            const bigBox = Math.min(width, height) * 0.25;
+            walls.push({ x: cx - bigBox/2, y: cy - bigBox/2, w: bigBox, h: bigBox });
+            walls.push({ x: 50, y: cy - 50, w: 30, h: 100 });
+            walls.push({ x: width - 80, y: cy - 50, w: 30, h: 100 });
+        }
+    }
+
+    function initGameSequence() {
+        initAudio();
+        score = 0;
+        lives = 3;
+        level = 0;
+        currentLayout = 0;
+        lastFailedQuestion = null;
+        
+        gameQuestions = [...questionsDB].sort(() => Math.random() - 0.5);
+        
+        document.getElementById('hud-lives').innerText = "❤️❤️❤️";
+        document.getElementById('hud-score').innerText = "PTS: 0";
+        document.querySelectorAll('.screen').forEach(s => s.style.display = 'none');
+        
+        document.getElementById('hud-question').style.display = 'block';
+        
+        document.getElementById('btn-pause').style.display = 'flex';
+        
+        const isMobile = ('ontouchstart' in window || navigator.maxTouchPoints > 0);
+        if(isMobile) {
+            document.getElementById('joystick-zone').style.display = 'block';
+            document.getElementById('dynamic-controls').innerText = "MÓVIL: Usa el Joystick abajo dcha.";
+        } else {
+            document.getElementById('joystick-zone').style.display = 'none';
+            document.getElementById('dynamic-controls').innerText = "PC: Usa Flechas o WASD";
+        }
+
+        startLevel();
+        gameState = 'PLAY';
+        loop();
+    }
+
+    function togglePause() {
+        if (gameState === 'PLAY') {
+            gameState = 'PAUSED';
+            document.getElementById('pause-screen').style.display = 'block';
+            document.getElementById('joystick-zone').style.display = 'none'; 
+        } else if (gameState === 'PAUSED') {
+            gameState = 'PLAY';
+            document.getElementById('pause-screen').style.display = 'none';
+            const isMobile = ('ontouchstart' in window || navigator.maxTouchPoints > 0);
+            if(isMobile) document.getElementById('joystick-zone').style.display = 'block';
+            
+            loop(); 
+        }
+    }
+
+    function startLevel() {
+        if (level >= gameQuestions.length) {
+            endGame(true);
+            return;
+        }
+
+        currentLayout = Math.floor(Math.random() * 3); 
+        generateWalls();
+
+        currentQ = gameQuestions[level];
+        const hudQ = document.getElementById('hud-question');
+        hudQ.innerText = currentQ.q;
+        hudQ.style.animation = 'none';
+        void hudQ.offsetWidth; 
+        hudQ.style.animation = 'popIn 0.5s';
+
+        player.x = width / 2;
+        player.y = (currentLayout === 2) ? height / 2 + 150 : height / 2;
+        player.vx = 0; player.vy = 0;
+
+        // Reset PowerUp
+        powerUp.active = false;
+        powerUp.present = false;
+        document.getElementById('hud-shield').style.display = 'none';
+
+        enemies = [];
+        let answers = [];
+        answers.push({ text: currentQ.a, type: 'correct' });
+        let bads = [...currentQ.bad].sort(() => Math.random() - 0.5).slice(0, 3);
+        bads.forEach(b => answers.push({ text: b, type: 'wrong' }));
+        answers.sort(() => Math.random() - 0.5);
+
+        answers.forEach((ans, index) => {
+            let ex, ey;
+            if (index === 0) { ex = 50; ey = 50; }
+            else if (index === 1) { ex = width - 50; ey = 50; }
+            else if (index === 2) { ex = 50; ey = height - 50; }
+            else { ex = width - 50; ey = height - 50; }
+
+            enemies.push({
+                x: ex, y: ey,
+                radius: 34, 
+                text: ans.text,
+                type: ans.type,
+                speed: 1.5 + (level * 0.1), 
+                vx: (Math.random() - 0.5) * 2,
+                vy: (Math.random() - 0.5) * 2,
+                color: HSLToHex(Math.random()*360, 70, 60)
+            });
+        });
+    }
+
+    function update() {
+        if (gameState !== 'PLAY') return; // Safety guard
+
+        // --- LÓGICA POWER UP ---
+        if (!powerUp.present && !powerUp.active && Math.random() < 0.003) { 
+            let rx = Math.random() * (width - 100) + 50;
+            let ry = Math.random() * (height - 100) + 50;
+            let hitWall = false;
+            walls.forEach(w => {
+                if (rx > w.x && rx < w.x+w.w && ry > w.y && ry < w.y+w.h) hitWall = true;
+            });
+            if(!hitWall) {
+                powerUp.x = rx; powerUp.y = ry; powerUp.present = true;
+            }
+        }
+
+        if (powerUp.active) {
+            powerUp.timer--;
+            if (powerUp.timer <= 0) {
+                powerUp.active = false;
+                document.getElementById('hud-shield').style.display = 'none';
+            }
+        }
+
+        let moveX = 0;
+        let moveY = 0;
+
+        if (keys.ArrowUp || keys.w) moveY = -1;
+        if (keys.ArrowDown || keys.s) moveY = 1;
+        if (keys.ArrowLeft || keys.a) moveX = -1;
+        if (keys.ArrowRight || keys.d) moveX = 1;
+
+        if (joystick.active) {
+            moveX = joystick.dx;
+            moveY = joystick.dy;
+        }
+
+        if (moveX !== 0 || moveY !== 0) {
+            let len = Math.sqrt(moveX*moveX + moveY*moveY);
+            if (len > 1) { moveX /= len; moveY /= len; }
+            player.x += moveX * player.speed;
+            player.y += moveY * player.speed;
+            player.angle = Math.atan2(moveY, moveX);
+        }
+
+        checkWallCollisions(player);
+        player.x = Math.max(player.radius, Math.min(width - player.radius, player.x));
+        player.y = Math.max(player.radius, Math.min(height - player.radius, player.y));
+
+        if (powerUp.present) {
+            let dx = player.x - powerUp.x;
+            let dy = player.y - powerUp.y;
+            if (Math.sqrt(dx*dx + dy*dy) < player.radius + powerUp.radius) {
+                powerUp.present = false;
+                powerUp.active = true;
+                powerUp.timer = powerUp.maxTime;
+                playTone('powerup');
+                document.getElementById('hud-shield').style.display = 'block';
+                spawnParticles(powerUp.x, powerUp.y, '#29b6f6');
+            }
+        }
+
+        enemies.forEach(en => {
+            let dx = player.x - en.x;
+            let dy = player.y - en.y;
+            let dist = Math.sqrt(dx*dx + dy*dy);
+            
+            if(dist > 0) {
+                en.vx += (dx / dist) * 0.05;
+                en.vy += (dy / dist) * 0.05;
+            }
+
+            let speed = Math.sqrt(en.vx*en.vx + en.vy*en.vy);
+            if (speed > en.speed) {
+                en.vx = (en.vx / speed) * en.speed;
+                en.vy = (en.vy / speed) * en.speed;
+            }
+
+            en.x += en.vx;
+            en.y += en.vy;
+
+            if (en.x < en.radius || en.x > width - en.radius) en.vx *= -1;
+            if (en.y < en.radius || en.y > height - en.radius) en.vy *= -1;
+            
+            checkWallCollisions(en, true);
+
+            if (dist < player.radius + en.radius) {
+                handleCollision(en);
+            }
+        });
+
+        for (let i = particles.length - 1; i >= 0; i--) {
+            let p = particles[i];
+            p.x += p.vx; p.y += p.vy; p.life--;
+            if (p.life <= 0) particles.splice(i, 1);
+        }
+    }
+
+    function checkWallCollisions(ent, bounce = false) {
+        walls.forEach(w => {
+            let testX = ent.x;
+            let testY = ent.y;
+
+            if (ent.x < w.x) testX = w.x;
+            else if (ent.x > w.x + w.w) testX = w.x + w.w;
+            
+            if (ent.y < w.y) testY = w.y;
+            else if (ent.y > w.y + w.h) testY = w.y + w.h;
+
+            let distX = ent.x - testX;
+            let distY = ent.y - testY;
+            let distance = Math.sqrt(distX*distX + distY*distY);
+
+            if (distance <= ent.radius) {
+                let overlap = ent.radius - distance;
+                if (distance > 0) {
+                    distX /= distance;
+                    distY /= distance;
+                } else {
+                    distX = 1; distY = 0; 
+                }
+                ent.x += distX * overlap;
+                ent.y += distY * overlap;
+
+                if (bounce) {
+                    ent.vx *= -1;
+                    ent.vy *= -1;
+                }
+            }
+        });
+    }
+
+    function handleCollision(enemy) {
+        if (gameState !== 'PLAY') return;
+
+        if (enemy.type === 'correct') {
+            score += 100;
+            playTone('eat');
+            spawnParticles(enemy.x, enemy.y, '#66bb6a');
+            level++;
+            document.getElementById('hud-score').innerText = "PTS: " + score;
+            startLevel();
+        } else {
+            if (powerUp.active) {
+                playTone('hit');
+                enemy.vx *= -5; enemy.vy *= -5;
+                enemy.x += enemy.vx * 5;
+                enemy.y += enemy.vy * 5;
+                addFloatingText(player.x, player.y, "¡ESCUDO!", "#29b6f6");
+                return; 
+            }
+
+            playTone('hit');
+            spawnParticles(player.x, player.y, '#ef5350');
+            lives--;
+            
+            // Fix: Ensure lives doesn't display as negative
+            const displayLives = Math.max(0, lives);
+            document.getElementById('hud-lives').innerText = "❤️".repeat(displayLives);
+            
+            lastFailedQuestion = currentQ;
+
+            player.x = width/2; 
+            player.y = (currentLayout === 2) ? height / 2 + 150 : height / 2;
+            
+            if (lives <= 0) {
+                endGame(false);
+            } else {
+                enemies.forEach(e => {
+                    e.x = (e.x > width/2) ? width-50 : 50;
+                    e.y = (e.y > height/2) ? height-50 : 50;
+                });
+            }
+        }
+    }
+
+    function addFloatingText(x, y, text, color) {
+        floatingTexts.push({ x: x, y: y, text: text, color: color, life: 60, dy: -2 });
+    }
+
+    function spawnParticles(x, y, color) {
+        for(let i=0; i<15; i++) {
+            particles.push({
+                x: x, y: y,
+                vx: (Math.random()-0.5)*5,
+                vy: (Math.random()-0.5)*5,
+                life: 20, color: color, size: Math.random()*5 + 2
+            });
+        }
+    }
+
+    function draw() {
+        ctx.fillStyle = COLORS.bg;
+        ctx.fillRect(0, 0, width, height);
+
+        ctx.fillStyle = COLORS.wall;
+        ctx.strokeStyle = COLORS.wallBorder;
+        ctx.lineWidth = 4;
+        ctx.shadowColor = 'rgba(0,0,0,0.5)';
+        ctx.shadowBlur = 20;
+        ctx.shadowOffsetY = 10;
+
+        walls.forEach(w => {
+            ctx.fillRect(w.x, w.y, w.w, w.h);
+            ctx.strokeRect(w.x, w.y, w.w, w.h);
+            ctx.fillStyle = "rgba(255,255,255,0.05)";
+            ctx.fillRect(w.x, w.y, w.w, w.h/2);
+            ctx.fillStyle = "#1a1a1a";
+            ctx.fillRect(w.x+5, w.y+5, 5, 5); ctx.fillRect(w.x+w.w-10, w.y+5, 5, 5);
+            ctx.fillRect(w.x+5, w.y+w.h-10, 5, 5); ctx.fillRect(w.x+w.w-10, w.y+w.h-10, 5, 5);
+            ctx.fillStyle = COLORS.wall; 
+        });
+
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+
+        if (powerUp.present) {
+            let pulse = Math.sin(Date.now() * 0.01) * 3;
+            ctx.save();
+            ctx.translate(powerUp.x, powerUp.y);
+            ctx.shadowColor = "#29b6f6";
+            ctx.shadowBlur = 15;
+            ctx.fillStyle = "#0277bd";
+            ctx.beginPath();
+            ctx.roundRect(-12 - pulse/2, -15 - pulse/2, 24 + pulse, 30 + pulse, 5);
+            ctx.fill();
+            ctx.fillStyle = "#e1f5fe";
+            ctx.fillRect(-8, -8, 16, 10);
+            ctx.restore();
+        }
+
+        enemies.forEach(en => {
+            let grad = ctx.createRadialGradient(en.x - 5, en.y - 5, en.radius * 0.2, en.x, en.y, en.radius);
+            grad.addColorStop(0, lighten(en.color, 30));
+            grad.addColorStop(1, en.color);
+            ctx.fillStyle = grad;
+            ctx.beginPath(); ctx.arc(en.x, en.y, en.radius, 0, Math.PI*2); ctx.fill();
+            ctx.strokeStyle = "rgba(0,0,0,0.2)"; ctx.lineWidth = 1; ctx.stroke();
+
+            ctx.fillStyle = "white"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+            ctx.shadowColor = "black"; ctx.shadowBlur = 3;
+            
+            const words = en.text.split(' ');
+            if (words.length > 1 && en.text.length > 6) {
+                ctx.font = "bold 11px Roboto";
+                const mid = Math.ceil(words.length / 2);
+                const line1 = words.slice(0, mid).join(' ');
+                const line2 = words.slice(mid).join(' ');
+                ctx.fillText(line1, en.x, en.y - 5);
+                ctx.fillText(line2, en.x, en.y + 7);
+            } else {
+                if(en.text.length > 8) ctx.font = "bold 10px Roboto";
+                else ctx.font = "bold 12px Roboto";
+                ctx.fillText(en.text, en.x, en.y);
+            }
+            ctx.shadowBlur = 0; 
+        });
+
+        ctx.save();
+        ctx.translate(player.x, player.y);
+        ctx.rotate(player.angle); 
+        
+        if (powerUp.active) {
+            ctx.beginPath();
+            ctx.arc(0, 0, 30, 0, Math.PI*2);
+            ctx.strokeStyle = `rgba(41, 182, 246, ${Math.abs(Math.sin(Date.now()*0.01))})`;
+            ctx.lineWidth = 3;
+            ctx.stroke();
+            ctx.shadowColor = "#29b6f6";
+            ctx.shadowBlur = 20;
+        } else {
+            ctx.shadowColor = "rgba(0,0,0,0.5)";
+            ctx.shadowBlur = 10;
+        }
+        
+        let pGrad = ctx.createLinearGradient(-10, -10, 10, 10);
+        pGrad.addColorStop(0, '#ffe082');
+        pGrad.addColorStop(1, '#ff6f00');
+        ctx.fillStyle = pGrad;
+        
+        ctx.beginPath(); ctx.ellipse(0, 0, 20, 16, 0, 0, Math.PI*2); ctx.fill();
+        
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = "#102027"; ctx.fillRect(5, -8, 10, 16);
+        ctx.fillStyle = "rgba(255,255,255,0.4)"; ctx.fillRect(7, -5, 3, 10);
+        
+        ctx.restore();
+
+        particles.forEach(p => {
+            ctx.fillStyle = p.color;
+            ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI*2); ctx.fill();
+        });
+
+        floatingTexts.forEach(ft => {
+            ctx.fillStyle = ft.color; ctx.font = "900 14px Roboto";
+            ctx.fillText(ft.text, ft.x, ft.y);
+        });
+    }
+
+    function loop() {
+        if (gameState === 'PLAY') {
+            requestAnimationFrame(loop);
+            update();
+            draw();
+        }
+    }
+
+    function endGame(win) {
+        gameState = win ? 'WIN' : 'GAMEOVER';
+        if (score > highScore) {
+            highScore = score;
+            localStorage.setItem('welderPacHighScore', highScore);
+        }
+        
+        document.getElementById('hud-question').style.display = 'none';
+        document.getElementById('joystick-zone').style.display = 'none';
+        document.getElementById('btn-pause').style.display = 'none';
+        document.getElementById('hud-shield').style.display = 'none';
+        
+        if (win) document.getElementById('win-screen').style.display = 'block';
+        else {
+            const fbDiv = document.getElementById('learning-feedback');
+            if (lastFailedQuestion) {
+                fbDiv.innerHTML = `<strong>¡Repaso!</strong><br>Pregunta: ${lastFailedQuestion.q}<br>Respuesta correcta: <span style="color:#2e7d32">${lastFailedQuestion.a}</span>`;
+                fbDiv.style.display = 'block';
+            } else {
+                fbDiv.style.display = 'none';
+            }
+
+            document.getElementById('game-over-screen').style.display = 'block';
+            document.getElementById('final-score').innerText = score;
+        }
+    }
+
+    function spawnNextQuestion() {
+        if (gameQuestions.length === 0) { endGame(true); return; }
+        currentQ = gameQuestions.pop();
+        const hudQ = document.getElementById('hud-question');
+        hudQ.innerText = currentQ.q;
+        hudQ.style.animation = 'none';
+        void hudQ.offsetWidth; 
+        hudQ.style.animation = 'popIn 0.5s';
+        spawnTimer = 100; 
+    }
+
+    function HSLToHex(h,s,l) {
+        s /= 100; l /= 100;
+        let c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c/2, r = 0, g = 0, b = 0;
+        if (0 <= h && h < 60) { r = c; g = x; b = 0; } else if (60 <= h && h < 120) { r = x; g = c; b = 0; } else if (120 <= h && h < 180) { r = 0; g = c; b = x; } else if (180 <= h && h < 240) { r = 0; g = x; b = c; } else if (240 <= h && h < 300) { r = x; g = 0; b = c; } else if (300 <= h && h < 360) { r = c; g = 0; b = x; }
+        r = Math.round((r + m) * 255).toString(16).padStart(2, '0');
+        g = Math.round((g + m) * 255).toString(16).padStart(2, '0');
+        b = Math.round((b + m) * 255).toString(16).padStart(2, '0');
+        return `#${r}${g}${b}`;
+    }
+
+    function lighten(color, percent) {
+        var num = parseInt(color.replace("#",""),16),
+        amt = Math.round(2.55 * percent),
+        R = (num >> 16) + amt,
+        B = (num >> 8 & 0x00FF) + amt,
+        G = (num & 0x0000FF) + amt;
+        return "#" + (0x1000000 + (R<255?R<1?0:R:255)*0x10000 + (B<255?B<1?0:B:255)*0x100 + (G<255?G<1?0:G:255)).toString(16).slice(1);
+    }
+
+    window.addEventListener('keydown', e => { if(keys.hasOwnProperty(e.key)) keys[e.key] = true; });
+    window.addEventListener('keyup', e => { if(keys.hasOwnProperty(e.key)) keys[e.key] = false; });
+
+    const joyZone = document.getElementById('joystick-zone');
+    const joyKnob = document.getElementById('joystick-knob');
+    let touchId = null;
+
+    joyZone.addEventListener('touchstart', e => {
+        e.preventDefault();
+        const touch = e.changedTouches[0];
+        touchId = touch.identifier;
+        updateJoystick(touch);
+        joystick.active = true;
+    }, {passive: false});
+
+    joyZone.addEventListener('touchmove', e => {
+        e.preventDefault();
+        for(let i=0; i<e.changedTouches.length; i++) {
+            if(e.changedTouches[i].identifier === touchId) {
+                updateJoystick(e.changedTouches[i]);
+                break;
+            }
+        }
+    }, {passive: false});
+
+    joyZone.addEventListener('touchend', e => {
+        e.preventDefault();
+        resetJoystick();
+    });
+
+    function updateJoystick(touch) {
+        const rect = joyZone.getBoundingClientRect();
+        const centerX = rect.left + rect.width/2;
+        const centerY = rect.top + rect.height/2;
+        
+        let dx = touch.clientX - centerX;
+        let dy = touch.clientY - centerY;
+        
+        const distance = Math.sqrt(dx*dx + dy*dy);
+        const maxDist = rect.width/2 - 25; 
+        
+        if (distance > 0) {
+            joystick.dx = dx / distance;
+            joystick.dy = dy / distance;
+        }
+        
+        const visualDist = Math.min(distance, maxDist);
+        const angle = Math.atan2(dy, dx);
+        joyKnob.style.transform = `translate(-50%, -50%) translate(${Math.cos(angle)*visualDist}px, ${Math.sin(angle)*visualDist}px)`;
+    }
+
+    function resetJoystick() {
+        joystick.active = false;
+        joystick.dx = 0; joystick.dy = 0;
+        joyKnob.style.transform = `translate(-50%, -50%)`;
+    }
+
+    resize();
+    generateWalls();
+
+</script>
+</body>
+</html>
